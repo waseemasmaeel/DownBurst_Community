@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DownBurst</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --fire-gold:   #F5A623;
+      --fire-orange: #E8730A;
+      --fire-red:    #C94B0A;
+      --bg:          #0D0D0D;
+      --bg-2:        #161616;
+      --bg-3:        #1E1E1E;
+      --border:      rgba(245,166,35,0.15);
+      --border-md:   rgba(245,166,35,0.28);
+      --text:        #F0EDE8;
+      --text-2:      #A89880;
+      --text-3:      #5A5040;
+      --green:       #2ECC71;
+      --red:         #E74C3C;
+      --radius:      7px;
+    }
+
+    body {
+      width: 320px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-2);
+      position: relative;
+    }
+    .header::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--fire-gold), transparent);
+      opacity: 0.35;
+    }
+    .header img {
+      width: 28px; height: 28px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 6px rgba(245,166,35,0.5));
+    }
+    .header-text { flex: 1; }
+    .header-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      background: linear-gradient(135deg, var(--fire-gold), var(--fire-orange));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+    .header-sub {
+      font-size: 10px;
+      color: var(--text-3);
+      letter-spacing: 0.4px;
+      margin-top: 1px;
+    }
+
+    /* Status dot */
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--text-3);
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .status-dot.online  { background: var(--green); box-shadow: 0 0 5px var(--green); }
+    .status-dot.offline { background: var(--red);   box-shadow: 0 0 5px var(--red); }
+    .status-dot.checking { background: var(--fire-gold); animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* Settings gear */
+    .gear-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-3); font-size: 16px; padding: 2px;
+      transition: color 0.15s; line-height: 1;
+    }
+    .gear-btn:hover { color: var(--fire-gold); }
+
+    /* ── Main area ── */
+    .main { padding: 14px; }
+
+    /* Current page URL row */
+    .page-row {
+      background: var(--bg-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .page-favicon {
+      width: 14px; height: 14px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+    .page-url {
+      flex: 1;
+      font-size: 11px;
+      color: var(--text-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+    }
+    .send-page-btn {
+      background: none;
+      border: 1px solid var(--border-md);
+      border-radius: 4px;
+      color: var(--fire-gold);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+      font-family: inherit;
+    }
+    .send-page-btn:hover { background: rgba(245,166,35,0.1); }
+
+    /* Divider */
+    .divider {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px;
+      font-size: 10px; color: var(--text-3); letter-spacing: 0.5px;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* URL input */
+    .input-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 5px;
+    }
+    #urlInput {
+      width: 100%;
+      height: 34px;
+      background: var(--bg-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 12px;
+      font-family: monospace;
+      padding: 0 10px;
+      margin-bottom: 8px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+    #urlInput:focus {
+      border-color: var(--fire-gold);
+      box-shadow: 0 0 0 2px rgba(245,166,35,0.12);
+    }
+    #urlInput::placeholder { color: var(--text-3); }
+
+    /* Send button */
+    #sendBtn {
+      width: 100%;
+      height: 36px;
+      background: linear-gradient(135deg, var(--fire-gold), var(--fire-orange));
+      border: none;
+      border-radius: var(--radius);
+      color: #000;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+      font-family: inherit;
+    }
+    #sendBtn:hover  { opacity: 0.9; transform: translateY(-1px); }
+    #sendBtn:active { transform: translateY(0); }
+    #sendBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    #sendBtn.success { background: var(--green); color: #000; }
+    #sendBtn.error   { background: var(--red);   color: #fff; }
+
+    /* Status message */
+    #statusMsg {
+      margin-top: 8px;
+      font-size: 11px;
+      text-align: center;
+      color: var(--text-3);
+      min-height: 16px;
+      transition: color 0.2s;
+    }
+    #statusMsg.ok  { color: var(--green); }
+    #statusMsg.err { color: var(--red); }
+
+    /* ── Settings panel ── */
+    #settingsPanel {
+      display: none;
+      padding: 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-2);
+    }
+    .setting-row {
+      margin-bottom: 10px;
+    }
+    .setting-label {
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 0.8px; text-transform: uppercase;
+      color: var(--text-3); margin-bottom: 4px;
+    }
+    .setting-row input[type=text],
+    .setting-row input[type=password] {
+      width: 100%; height: 30px;
+      background: var(--bg-3); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text);
+      font-size: 12px; font-family: monospace; padding: 0 8px;
+      outline: none; transition: border-color 0.2s;
+    }
+    .setting-row input:focus { border-color: var(--fire-gold); }
+    .save-btn {
+      width: 100%; height: 30px;
+      background: var(--bg-3); border: 1px solid var(--border-md);
+      border-radius: var(--radius); color: var(--fire-gold);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      font-family: inherit; transition: background 0.15s;
+    }
+    .save-btn:hover { background: rgba(245,166,35,0.08); }
+
+    /* ── Footer ── */
+    .footer {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-3);
+    }
+    .footer a {
+      color: var(--fire-gold);
+      text-decoration: none;
+      opacity: 0.7;
+      transition: opacity 0.15s;
+    }
+    .footer a:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <img src="icons/icon48.png" alt="DownBurst">
+    <div class="header-text">
+      <div class="header-name">DOWNBURST</div>
+      <div class="header-sub">Community Edition</div>
+    </div>
+    <div class="status-dot checking" id="statusDot" title="aria2 connection status"></div>
+    <button class="gear-btn" id="gearBtn" title="Settings">⚙</button>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Current page row -->
+    <div class="page-row" id="pageRow">
+      <img class="page-favicon" id="pageFavicon" src="" alt="">
+      <span class="page-url" id="pageUrl">—</span>
+      <button class="send-page-btn" id="sendPageBtn">⚡ Send</button>
+    </div>
+
+    <div class="divider">OR PASTE A URL</div>
+
+    <!-- Manual URL input -->
+    <div class="input-label">Download URL / Magnet</div>
+    <input id="urlInput" type="text" placeholder="https://… or magnet:?xt=…" autocomplete="off" spellcheck="false">
+    <button id="sendBtn">⚡ Download with DownBurst</button>
+    <div id="statusMsg"></div>
+
+  </div>
+
+  <!-- Settings panel -->
+  <div id="settingsPanel">
+    <div class="setting-row">
+      <div class="setting-label">aria2 RPC URL</div>
+      <input type="text" id="cfgUrl" placeholder="http://localhost:6800/jsonrpc">
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">Secret Token</div>
+      <input type="password" id="cfgSecret" placeholder="leave empty if none">
+    </div>
+    <button class="save-btn" id="saveBtn">Save Settings</button>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <span>DownBurst v1.0</span>
+    <a href="https://wmcyber.uk" target="_blank">wmcyber.uk</a>
+  </div>
+
+<script src="popup.js"></script>
+</body>
+</html>

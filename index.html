@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DownBurst — Powered by aria2</title>
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+  <link rel="stylesheet" href="css/style.css?v=ebc9c4de">
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══════════════ TOPBAR ═══════════════ -->
+  <header id="topbar">
+
+    <a class="logo" href="#">
+      <img class="logo-img" src="assets/logo.png" alt="DownBurst">
+      <span class="logo-text">DownBurst</span>
+      <span class="logo-edition" id="editionBadge">Community</span>
+    </a>
+
+    <div class="conn-group">
+      <input id="rpcUrl" type="text"
+             value="http://localhost:6800/jsonrpc"
+             placeholder="aria2 RPC URL"
+             title="aria2 JSON-RPC endpoint">
+      <input id="rpcSecret" type="password"
+             placeholder="secret token"
+             title="RPC secret (leave empty if none)">
+      <button class="btn primary sm" onclick="App.connect()">
+        <i class="ti ti-plug-connected"></i> Connect
+      </button>
+      <button class="btn sm" onclick="App.disconnect()" title="Disconnect">
+        <i class="ti ti-plug-x"></i>
+      </button>
+    </div>
+
+    <div class="status-chip">
+      <div class="status-dot offline" id="statusDot"></div>
+      <span id="statusLabel">Disconnected</span>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="topbar-stats">
+      <div class="tstat dl" title="Download speed">
+        <i class="ti ti-arrow-narrow-down"></i>
+        <strong id="topDl">0 B/s</strong>
+      </div>
+      <div class="tstat ul" title="Upload speed">
+        <i class="ti ti-arrow-narrow-up"></i>
+        <strong id="topUl">0 B/s</strong>
+      </div>
+      <div class="tstat" title="Active downloads">
+        <i class="ti ti-bolt" style="color:var(--fire-orange)"></i>
+        <strong id="topActive">0</strong>
+      </div>
+    </div>
+
+  </header>
+
+  <!-- ═══════════════ BODY ═══════════════ -->
+  <div id="body">
+
+    <!-- ── Sidebar ── -->
+    <nav id="sidebar">
+      <div class="nav-section">Downloads</div>
+
+      <div class="nav-item active" onclick="App.setView('all',this)">
+        <i class="ti ti-list"></i> All Downloads
+        <span class="nav-badge" id="badgeAll">0</span>
+      </div>
+      <div class="nav-item" onclick="App.setView('active',this)">
+        <i class="ti ti-bolt"></i> Active
+        <span class="nav-badge" id="badgeActive" style="display:none">0</span>
+      </div>
+      <div class="nav-item" onclick="App.setView('waiting',this)">
+        <i class="ti ti-clock"></i> Waiting
+      </div>
+      <div class="nav-item" onclick="App.setView('paused',this)">
+        <i class="ti ti-player-pause"></i> Paused
+      </div>
+      <div class="nav-item" onclick="App.setView('complete',this)">
+        <i class="ti ti-circle-check"></i> Completed
+      </div>
+      <div class="nav-item" onclick="App.setView('error',this)">
+        <i class="ti ti-alert-triangle"></i> Errors
+      </div>
+
+      <div class="nav-section">Tools</div>
+      <div class="nav-item" onclick="App.setView('dashboard',this)">
+        <i class="ti ti-layout-dashboard"></i> Dashboard
+      </div>
+      <div class="nav-item" onclick="App.setView('settings',this)">
+        <i class="ti ti-settings"></i> Settings
+      </div>
+
+      <!-- Pro locked items -->
+      <div class="nav-section">Pro Features</div>
+      <div class="nav-item" style="opacity:0.4;cursor:not-allowed" title="Available in DownBurst Pro">
+        <i class="ti ti-calendar-time"></i> Scheduler
+        <i class="ti ti-lock" style="margin-left:auto;font-size:12px;color:var(--fire-orange)"></i>
+      </div>
+      <div class="nav-item" style="opacity:0.4;cursor:not-allowed" title="Available in DownBurst Pro">
+        <i class="ti ti-bell"></i> Notifications
+        <i class="ti ti-lock" style="margin-left:auto;font-size:12px;color:var(--fire-orange)"></i>
+      </div>
+
+      <div class="sidebar-bottom" id="ariaVersion">DownBurst v2</div>
+    </nav>
+
+    <!-- ── Main Content ── -->
+    <main id="content">
+
+      <div class="toolbar">
+        <span class="toolbar-title" id="viewTitle">All Downloads</span>
+        <div class="spacer"></div>
+        <button class="btn sm" onclick="App.pauseAll()">
+          <i class="ti ti-player-pause"></i> Pause All
+        </button>
+        <button class="btn sm" onclick="App.resumeAll()">
+          <i class="ti ti-player-play"></i> Resume All
+        </button>
+        <button class="btn sm danger" onclick="App.clearDone()">
+          <i class="ti ti-trash"></i> Clear Done
+        </button>
+        <label class="btn sm" style="cursor:pointer" title="Add .torrent file">
+          <i class="ti ti-file-upload"></i> Torrent File
+          <input type="file" id="torrentFilePicker" accept=".torrent" multiple style="display:none">
+        </label>
+      </div>
+
+      <div id="scrollArea">
+
+        <!-- Extension install banner -->
+        <div id="extBanner" style="
+          display:flex;align-items:center;gap:12px;
+          padding:9px 18px;margin-bottom:0;
+          background:linear-gradient(90deg,rgba(245,166,35,0.07),rgba(201,75,10,0.05));
+          border-bottom:1px solid rgba(245,166,35,0.15);
+          font-size:12px;color:var(--text-2);
+        ">
+          <span style="font-size:16px">🧩</span>
+          <span>Install the <strong style="color:var(--fire-gold)">DownBurst Extension</strong> to intercept download links automatically in Chrome / Edge.</span>
+          <button onclick="showExtGuide()" style="
+            margin-left:auto;flex-shrink:0;padding:4px 12px;border-radius:5px;
+            background:var(--fire-gold);color:#000;border:none;
+            font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:0.5px;
+          ">How to Install</button>
+          <button onclick="document.getElementById('extBanner').style.display='none'" style="
+            background:none;border:none;color:var(--text-3);
+            font-size:18px;cursor:pointer;padding:0 4px;line-height:1;
+          " title="Dismiss">×</button>
+        </div>
+
+        <!-- Extension install modal -->
+        <div id="extModal" style="
+          display:none;position:fixed;inset:0;z-index:1000;
+          background:rgba(0,0,0,0.78);
+          align-items:center;justify-content:center;
+        " onclick="if(event.target===this)this.style.display='none'">
+          <div style="
+            background:var(--bg-card);border:1px solid var(--border-md);
+            border-radius:var(--radius-lg);padding:26px;
+            max-width:430px;width:90%;position:relative;overflow:hidden;
+          ">
+            <div style="position:absolute;top:0;left:0;right:0;height:1px;
+              background:linear-gradient(90deg,transparent,var(--fire-gold),transparent);opacity:0.4"></div>
+            <div style="font-family:'Barlow Condensed',sans-serif;font-size:17px;
+              font-weight:700;color:var(--fire-gold);margin-bottom:16px;letter-spacing:1px">
+              🧩 INSTALL DOWNBURST EXTENSION
+            </div>
+            <ol style="padding-left:20px;display:flex;flex-direction:column;gap:12px;
+              font-size:13px;color:var(--text-2);line-height:1.6">
+              <li>Open <strong style="color:var(--text)">Chrome</strong> or <strong style="color:var(--text)">Edge</strong> and navigate to:<br>
+                <code style="background:var(--bg-3);padding:2px 8px;border-radius:4px;
+                  font-size:12px;color:var(--fire-gold)">chrome://extensions</code></li>
+              <li>Enable <strong style="color:var(--text)">Developer mode</strong> (toggle at top right)</li>
+              <li>Click <strong style="color:var(--text)">Load unpacked</strong></li>
+              <li>Select the <code style="background:var(--bg-3);padding:2px 8px;border-radius:4px;
+                font-size:12px;color:var(--fire-gold)">extension</code> folder inside your DownBurst directory</li>
+              <li>The <strong style="color:var(--fire-gold)">⚡</strong> icon appears in your toolbar — you're done!</li>
+            </ol>
+            <div style="margin-top:14px;padding:10px 12px;
+              background:rgba(245,166,35,0.06);border:1px solid var(--border);
+              border-radius:var(--radius);font-size:11px;color:var(--text-3);line-height:1.5">
+              💡 The extension automatically reads your secret token — no manual setup needed.
+            </div>
+            <button onclick="document.getElementById('extModal').style.display='none';
+                             document.getElementById('extBanner').style.display='none';" style="
+              margin-top:16px;width:100%;height:36px;
+              background:linear-gradient(135deg,var(--fire-gold),var(--fire-orange));
+              border:none;border-radius:var(--radius);color:#000;
+              font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:0.5px;
+            ">Got it — dismiss</button>
+          </div>
+        </div>
+
+
+        <div id="addBar" title="Drag & drop .torrent files here">
+          <div class="add-input-wrap">
+            <div class="url-types">
+              <button class="url-type-btn active" onclick="setUrlType('http',this)">
+                <i class="ti ti-link" style="font-size:12px"></i> HTTP / HTTPS
+              </button>
+              <button class="url-type-btn" onclick="setUrlType('magnet',this)">
+                <i class="ti ti-magnet" style="font-size:12px"></i> Magnet
+              </button>
+            </div>
+            <input id="urlInput" type="text"
+                   placeholder="Paste a URL or magnet link and press Enter…">
+          </div>
+          <button class="btn primary" onclick="App.addDownload()"
+                  style="height:62px;padding:0 22px;font-size:14px;letter-spacing:1px">
+            <i class="ti ti-bolt"></i> Download
+          </button>
+        </div>
+
+        <!-- Detail panel (click a row to expand) -->
+        <div id="detailPanel">
+          <div id="detailTitle"></div>
+          <div id="detailBody"></div>
+        </div>
+
+        <!-- Downloads table -->
+        <div id="dlTableWrap">
+          <table class="dl-table">
+            <thead>
+              <tr>
+                <th style="width:36px"></th>
+                <th>Name / URL</th>
+                <th style="min-width:150px">Progress</th>
+                <th style="min-width:90px">Speed</th>
+                <th style="min-width:75px">Size</th>
+                <th style="min-width:70px">ETA</th>
+                <th style="min-width:100px" title="Connections / Pieces / Bitfield — raw aria2 data">Conn / Pieces</th>
+                <th style="min-width:75px">Status</th>
+                <th style="min-width:85px">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dlBody"></tbody>
+          </table>
+          <div id="emptyState">
+            <span class="empty-icon">
+              <img src="assets/logo.png" style="width:56px;height:56px;opacity:0.2;filter:grayscale(1)" alt="">
+            </span>
+            <p class="empty-msg">No downloads here</p>
+            <p class="empty-sub">Connect to aria2 and add a URL to get started</p>
+          </div>
+        </div>
+
+        <!-- Settings view -->
+        <div id="settingsView">
+          <div class="settings-card">
+            <div class="settings-card-title"><i class="ti ti-download"></i> Download</div>
+            <div class="settings-row">
+              <label>Save directory</label>
+              <input type="text" id="settingSavePath" value="/downloads">
+            </div>
+            <div class="settings-row">
+              <label>Max concurrent downloads</label>
+              <input type="text" id="settingMaxConc" value="3" style="width:70px">
+            </div>
+            <div class="settings-row">
+              <label>Connections per server</label>
+              <input type="text" id="settingConnPerServer" value="4" style="width:70px">
+            </div>
+            <div class="settings-row">
+              <label>Split (parts per file)</label>
+              <input type="text" id="settingSplit" value="5" style="width:70px">
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-card-title"><i class="ti ti-brand-bittorrent"></i> BitTorrent</div>
+            <div class="settings-row">
+              <label>Seed time (minutes)</label>
+              <input type="text" id="settingSeedTime" value="60" style="width:70px">
+            </div>
+            <div class="settings-row">
+              <label>Max upload (MB/s, 0 = unlimited)</label>
+              <input type="text" id="settingMaxUl" value="0" style="width:70px">
+            </div>
+          </div>
+          <div class="settings-card" style="opacity:0.5">
+            <div class="settings-card-title">
+              <i class="ti ti-lock" style="color:var(--fire-orange)"></i>
+              Pro Features — Unlock with DownBurst Pro
+            </div>
+            <div class="settings-row"><label>Download scheduler</label><span style="font-size:11px;color:var(--fire-orange)">Pro only</span></div>
+            <div class="settings-row"><label>Desktop notifications</label><span style="font-size:11px;color:var(--fire-orange)">Pro only</span></div>
+            <div class="settings-row"><label>Theme customization</label><span style="font-size:11px;color:var(--fire-orange)">Pro only</span></div>
+            <div class="settings-row"><label>Download history & search</label><span style="font-size:11px;color:var(--fire-orange)">Pro only</span></div>
+            <div class="settings-row"><label>Metalink support</label><span style="font-size:11px;color:var(--fire-orange)">Pro only</span></div>
+          </div>
+          <button id="saveSettingsBtn" class="btn primary" onclick="App.saveSettings()">
+            <i class="ti ti-device-floppy"></i> Save Settings to aria2
+          </button>
+        </div>
+
+        <!-- Dashboard view -->
+        <div id="dashboardView">
+          <div class="dash-grid">
+            <div class="dash-card">
+              <div class="dash-card-label">Download Speed</div>
+              <div class="dash-card-value fire" id="dashDl">0 B/s</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Upload Speed</div>
+              <div class="dash-card-value green" id="dashUl">0 B/s</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Active</div>
+              <div class="dash-card-value fire" id="dashActive">0</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Waiting</div>
+              <div class="dash-card-value" id="dashWait">0</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Completed</div>
+              <div class="dash-card-value green" id="dashDone">0</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Errors</div>
+              <div class="dash-card-value" style="color:var(--red)" id="dashErr">0</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Total</div>
+              <div class="dash-card-value" id="dashTotal">0</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-card-label">Session Downloaded</div>
+              <div class="dash-card-value fire" id="dashSession">0 B</div>
+            </div>
+          </div>
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;max-width:520px;position:relative;overflow:hidden">
+            <div style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--fire-gold),transparent);opacity:0.3"></div>
+            <div class="panel-title">Session Breakdown</div>
+            <div style="height:190px;position:relative">
+              <canvas id="donutChart2"></canvas>
+            </div>
+            <div class="donut-legend" style="margin-top:12px">
+              <span><span class="dl-dot" style="background:var(--fire-gold)"></span>Active</span>
+              <span><span class="dl-dot" style="background:var(--blue)"></span>Waiting</span>
+              <span><span class="dl-dot" style="background:var(--green)"></span>Done</span>
+              <span><span class="dl-dot" style="background:var(--red)"></span>Error</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /scrollArea -->
+    </main>
+
+    <!-- ═══════════════ RIGHT PANEL ═══════════════ -->
+    <aside id="rightPanel">
+
+      <div class="panel-sec">
+        <div class="panel-title">Live Stats</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-lbl">Download</div>
+            <div class="stat-val fire" id="statDl">0 B/s</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-lbl">Upload</div>
+            <div class="stat-val green" id="statUl">0 B/s</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-lbl">Active</div>
+            <div class="stat-val" id="statActive">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-lbl">Queued</div>
+            <div class="stat-val" id="statWait">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-sec">
+        <div class="panel-title">Bandwidth</div>
+        <div class="gauge-wrap">
+          <div class="gauge-head">
+            <span>Download</span><span id="dlGaugePct">0%</span>
+          </div>
+          <div class="gauge-track">
+            <div class="gauge-fill" id="dlGauge" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="gauge-wrap">
+          <div class="gauge-head">
+            <span>Upload</span><span id="ulGaugePct">0%</span>
+          </div>
+          <div class="gauge-track">
+            <div class="gauge-fill" id="ulGauge" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="speedChart"></canvas>
+        </div>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:var(--fire-gold)"></span>Download</span>
+          <span><span class="legend-dot" style="background:var(--green)"></span>Upload</span>
+        </div>
+      </div>
+
+      <div class="panel-sec">
+        <div class="panel-title">Session Overview</div>
+        <div class="donut-wrap">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div class="donut-legend">
+          <span><span class="dl-dot" style="background:var(--fire-gold)"></span>Active</span>
+          <span><span class="dl-dot" style="background:var(--blue)"></span>Waiting</span>
+          <span><span class="dl-dot" style="background:var(--green)"></span>Done</span>
+          <span><span class="dl-dot" style="background:var(--red)"></span>Error</span>
+        </div>
+      </div>
+
+      <div class="panel-sec">
+        <div class="panel-title">Speed Limits</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <label>Max DL</label>
+            <input type="range" id="dlLimit" min="0" max="100" step="1" value="0">
+            <span class="slider-val" id="dlLimitVal">∞</span>
+          </div>
+          <div class="slider-row">
+            <label>Max UL</label>
+            <input type="range" id="ulLimit" min="0" max="50" step="1" value="0">
+            <span class="slider-val" id="ulLimitVal">∞</span>
+          </div>
+          <div class="slider-row">
+            <label>Concurrent</label>
+            <input type="range" id="connLimit" min="1" max="3" step="1" value="3">
+            <span class="slider-val" id="connLimitVal">3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-sec">
+        <div class="panel-title">Activity Log</div>
+        <div class="log-list" id="logList">
+          <div class="log-item">
+            <span>—</span>
+            <span>DownBurst ready. Connect to aria2 to begin.</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </div><!-- /body -->
+</div><!-- /app -->
+
+<script src="js/config.js?v=8a94cd82"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="js/aria2.js?v=c6566a80"></script>
+
+<!-- Charts: override colors for DownBurst dark theme -->
+<script>
+class SpeedChart {
+  constructor(id) {
+    this.history = { dl: new Array(60).fill(0), ul: new Array(60).fill(0) };
+    const ctx = document.getElementById(id).getContext('2d');
+    this.chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: new Array(60).fill(''),
+        datasets: [
+          { label:'DL', data:[...this.history.dl], borderColor:'#F5A623', backgroundColor:'rgba(245,166,35,0.08)', borderWidth:1.5, pointRadius:0, fill:true, tension:0.4 },
+          { label:'UL', data:[...this.history.ul], borderColor:'#2ECC71', backgroundColor:'rgba(46,204,113,0.06)', borderWidth:1.5, pointRadius:0, fill:true, tension:0.4 }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false, animation:false,
+        plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: c => c.dataset.label+': '+Fmt.speed(c.raw*1024) }}},
+        scales:{
+          x:{ display:false },
+          y:{ display:true, min:0, ticks:{ maxTicksLimit:3, color:'#5A5040', font:{size:9}, callback: v=>Fmt.speed(v*1024) }, grid:{ color:'rgba(245,166,35,0.04)' }, border:{ display:false } }
+        }
+      }
+    });
+  }
+  push(dl,ul){
+    this.history.dl.push(dl/1024); this.history.ul.push(ul/1024);
+    if(this.history.dl.length>60){this.history.dl.shift();this.history.ul.shift();}
+    this.chart.data.datasets[0].data=[...this.history.dl];
+    this.chart.data.datasets[1].data=[...this.history.ul];
+    this.chart.update('none');
+  }
+  reset(){ this.history={dl:new Array(60).fill(0),ul:new Array(60).fill(0)}; this.chart.data.datasets[0].data=[...this.history.dl]; this.chart.data.datasets[1].data=[...this.history.ul]; this.chart.update('none'); }
+}
+
+class SessionDonut {
+  constructor(id){
+    const ctx=document.getElementById(id).getContext('2d');
+    this.chart=new Chart(ctx,{
+      type:'doughnut',
+      data:{ labels:['Active','Waiting','Done','Error'], datasets:[{ data:[0,0,0,0], backgroundColor:['#F5A623','#3498DB','#2ECC71','#E74C3C'], borderWidth:0, hoverOffset:4 }] },
+      options:{ responsive:true, maintainAspectRatio:false, cutout:'72%', animation:{duration:400}, plugins:{ legend:{display:false} } }
+    });
+  }
+  update(a,w,c,e){ this.chart.data.datasets[0].data=[a,w,c,e]; this.chart.update(); }
+}
+window.SpeedChart=SpeedChart; window.SessionDonut=SessionDonut;
+</script>
+
+<script src="js/ui.js?v=a6a7e336"></script>
+
+<script>
+// ── Auto-connect from launcher config ──────────
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.DB_CONFIG) {
+    const cfg = window.DB_CONFIG;
+    if (cfg.rpcUrl)  document.getElementById('rpcUrl').value    = cfg.rpcUrl;
+    if (cfg.secret)  document.getElementById('rpcSecret').value = cfg.secret;
+    if (cfg.version === 'pro') {
+      document.getElementById('editionBadge').textContent = 'Pro';
+      document.getElementById('editionBadge').classList.add('pro');
+    }
+    if (cfg.autoConnect && cfg.rpcUrl) {
+      // Retry until aria2 is ready (max 15 attempts x 1.5s = 22s)
+      let attempts = 0;
+      const tryConnect = () => {
+        attempts++;
+        App.connect().catch(() => {
+          if (attempts < 15) setTimeout(tryConnect, 1500);
+        });
+      };
+      setTimeout(tryConnect, 800);
+    }
+  }
+});
+
+// ── Extension guide modal ──────────────────────
+function showExtGuide() {
+  const m = document.getElementById('extModal');
+  m.style.display = 'flex';
+}
+// Open via hash on page load (called from tray)
+if (location.hash === '#extension') showExtGuide();
+
+let urlType = 'http';
+function setUrlType(t, btn) {
+  urlType = t;
+  document.querySelectorAll('.url-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('urlInput').placeholder =
+    t === 'magnet'
+      ? 'Paste magnet link (magnet:?xt=urn:…) and press Enter…'
+      : 'Paste HTTP / HTTPS download URL and press Enter…';
+}
+
+// Override limit display for DownBurst (show ∞ instead of "Unlimited")
+const _origApply = App.applyLimit;
+document.getElementById('dlLimit').addEventListener('input', e => {
+  const v = parseInt(e.target.value);
+  document.getElementById('dlLimitVal').textContent = v === 0 ? '∞' : v + ' MB/s';
+});
+document.getElementById('ulLimit').addEventListener('input', e => {
+  const v = parseInt(e.target.value);
+  document.getElementById('ulLimitVal').textContent = v === 0 ? '∞' : v + ' MB/s';
+});
+document.getElementById('connLimit').addEventListener('input', e => {
+  document.getElementById('connLimitVal').textContent = e.target.value;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "rpcUrl": "http://localhost:6800/jsonrpc",
+  "secret": "3MrVF_uIHbXkn7jlOosTWrh2TuhuMuaJ",
+  "version": "community"
+}

@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "DownBurst",
+  "version": "1.0.0",
+  "description": "Send any download link to DownBurst — Fast. Local. Yours.",
+  "author": "wmcyber.uk",
+
+  "icons": {
+    "16":  "icons/icon16.png",
+    "32":  "icons/icon32.png",
+    "48":  "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16":  "icons/icon16.png",
+      "32":  "icons/icon32.png",
+      "48":  "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "DownBurst"
+  },
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
+
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "contextMenus",
+    "storage",
+    "notifications",
+    "alarms"
+  ],
+
+  "host_permissions": [
+    "http://localhost:6800/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:6800/*",
+    "http://127.0.0.1:8080/*"
+  ],
+
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*", "sync.json"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
